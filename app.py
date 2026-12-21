@@ -1,9 +1,9 @@
 import json, pandas as pd, plotly.express as px, plotly.graph_objects as go, streamlit as st
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
-load = st.cache_data(lambda n: pd.read_csv(f"data/cleaned/{n}.csv"))
-o = st.cache_data(lambda: pd.read_parquet("data/cleaned/orders_clean.parquet"))()
-res = json.load(open("data/cleaned/results.json"))
+load = st.cache_data(lambda n: pd.read_csv(f"{n}.csv"))
+o = st.cache_data(lambda: pd.read_parquet("orders_clean.parquet"))()
+res = json.load(open("results.json"))
 o["band"] = o.is_night.map({True: "Night", False: "Day"})
 
 st.title("Zippto Night Owl: is late night paying for itself?")
