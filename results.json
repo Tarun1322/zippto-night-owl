@@ -1,0 +1,247 @@
+{
+ "answers": {
+  "Q1": {
+   "title": "Delivered orders, all 16 weeks",
+   "sql": "SELECT count(*) delivered_orders FROM orders;",
+   "rows": [
+    {
+     "delivered_orders": 316981
+    }
+   ]
+  },
+  "Q2": {
+   "title": "Net GMV by city since launch",
+   "sql": "SELECT city, round(sum(gmv-refund),2) net_gmv FROM orders WHERE post GROUP BY 1 ORDER BY 2 DESC;",
+   "rows": [
+    {
+     "city": "Bengaluru",
+     "net_gmv": 32123771.74
+    },
+    {
+     "city": "Mumbai",
+     "net_gmv": 29164027.49
+    },
+    {
+     "city": "Gurugram",
+     "net_gmv": 17017372.66
+    },
+    {
+     "city": "Hyderabad",
+     "net_gmv": 16815852.52
+    }
+   ]
+  },
+  "Q3": {
+   "title": "Night share of orders since launch (%)",
+   "sql": "SELECT round(100.0*avg(is_night::INT),2) night_share_pct FROM orders WHERE post;",
+   "rows": [
+    {
+     "night_share_pct": 16.89
+    }
+   ]
+  },
+  "Q4": {
+   "title": "AOV since launch",
+   "sql": "SELECT if(is_night,'night','day') band, round(avg(gmv),2) aov FROM orders WHERE post GROUP BY 1 ORDER BY 1 DESC;",
+   "rows": [
+    {
+     "band": "night",
+     "aov": 475.08
+    },
+    {
+     "band": "day",
+     "aov": 575.3
+    }
+   ]
+  },
+  "Q5": {
+   "title": "On-time % since launch (rows with no delivery time are left out)",
+   "sql": "SELECT if(is_night,'night','day') band, round(100.0*avg((delivered_minutes<=promised_minutes)::INT),2) on_time_pct FROM orders WHERE post AND delivered_minutes IS NOT NULL GROUP BY 1 ORDER BY 1 DESC;",
+   "rows": [
+    {
+     "band": "night",
+     "on_time_pct": 80.31
+    },
+    {
+     "band": "day",
+     "on_time_pct": 66.58
+    }
+   ]
+  },
+  "Q6": {
+   "title": "Contribution margin per order since launch",
+   "sql": "SELECT if(is_night,'night','day') band, round(avg(var_cm-store_cost),2) cm_per_order FROM orders WHERE post GROUP BY 1 ORDER BY 1 DESC;",
+   "rows": [
+    {
+     "band": "night",
+     "cm_per_order": -21.52
+    },
+    {
+     "band": "day",
+     "cm_per_order": 97.17
+    }
+   ]
+  },
+  "Q7": {
+   "title": "Night contribution margin per order by city (first row is worst)",
+   "sql": "SELECT city, round(avg(var_cm-store_cost),2) night_cm_per_order FROM orders WHERE post AND is_night GROUP BY 1 ORDER BY 2;",
+   "rows": [
+    {
+     "city": "Hyderabad",
+     "night_cm_per_order": -52.14
+    },
+    {
+     "city": "Gurugram",
+     "night_cm_per_order": -50.65
+    },
+    {
+     "city": "Mumbai",
+     "night_cm_per_order": -9.41
+    },
+    {
+     "city": "Bengaluru",
+     "night_cm_per_order": -1.77
+    }
+   ]
+  },
+  "Q8": {
+   "title": "Night repeat rate (%)",
+   "sql": "SELECT round(100.0*avg((n>=2)::INT),2) repeat_pct, count(*) night_customers FROM (SELECT customer_id, count(*) n FROM orders WHERE post AND is_night GROUP BY 1);",
+   "rows": [
+    {
+     "repeat_pct": 85.72,
+     "night_customers": 8968
+    }
+   ]
+  },
+  "Q9": {
+   "title": "Refunded GMV as % of GMV",
+   "sql": "SELECT if(is_night,'night','day') band, round(100.0*sum(refund)/sum(gmv),2) refund_rate_pct FROM orders WHERE post GROUP BY 1 ORDER BY 1 DESC;",
+   "rows": [
+    {
+     "band": "night",
+     "refund_rate_pct": 2.72
+    },
+    {
+     "band": "day",
+     "refund_rate_pct": 1.81
+    }
+   ]
+  },
+  "Q10": {
+   "title": "Duplicate rows removed",
+   "sql": "SELECT (SELECT count(*) FROM typed)-(SELECT count(*) FROM dedup) duplicates_removed;",
+   "rows": [
+    {
+     "duplicates_removed": 3702
+    }
+   ]
+  },
+  "Q11": {
+   "title": "Raw rows stamped in UTC",
+   "sql": "SELECT count(*) utc_rows FROM typed WHERE was_utc;",
+   "rows": [
+    {
+     "utc_rows": 102224
+    }
+   ]
+  },
+  "Q12": {
+   "title": "Night orders per assigned user since launch",
+   "sql": "WITH a AS (SELECT experiment_group grp, count(*) users FROM read_csv('data/raw/experiment_assignment.csv') GROUP BY 1),\nn AS (SELECT grp, count(*) night_orders FROM orders WHERE post AND is_night GROUP BY 1),\nt AS (SELECT grp, night_orders::DOUBLE/users per_user FROM a JOIN n USING(grp))\nSELECT grp, round(per_user,4) night_orders_per_user, round(100*(per_user/(SELECT per_user FROM t WHERE grp='control')-1),2) lift_pct FROM t ORDER BY grp;",
+   "rows": [
+    {
+     "grp": "control",
+     "night_orders_per_user": 0.6501,
+     "lift_pct": 0.0
+    },
+    {
+     "grp": "free_delivery",
+     "night_orders_per_user": 0.7467,
+     "lift_pct": 14.85
+    }
+   ]
+  }
+ },
+ "facts": {
+  "funnel": [
+   [
+    "Raw rows",
+    0,
+    340249
+   ],
+   [
+    "Duplicates (key: order_id + status)",
+    3702,
+    336547
+   ],
+   [
+    "Test / internal rows",
+    900,
+    335647
+   ],
+   [
+    "Cancelled rows",
+    8661,
+    326986
+   ],
+   [
+    "Refunded rows (netted onto orders)",
+    10005,
+    316981
+   ]
+  ],
+  "exact_dups": 1133,
+  "city_variants_fixed": 102359,
+  "missing_minutes": 0,
+  "store_city_mismatch": 0,
+  "night_non_enabled": 0,
+  "night_pre_launch": 0,
+  "last_ts": "2026-11-22 23:59:33",
+  "srm_p": 0.33887923920748797,
+  "city_balance_p": 0.4924894781041237,
+  "halo": [
+   {
+    "grp": "control",
+    "night_user": false,
+    "pre_day": 3.40313182811362,
+    "day_orders": 3.4234037387715466,
+    "day_delta": 0.0025339888322408353
+   },
+   {
+    "grp": "control",
+    "night_user": true,
+    "pre_day": 3.455038409399006,
+    "day_orders": 3.413465883416177,
+    "day_delta": -0.005196565747853593
+   },
+   {
+    "grp": "free_delivery",
+    "night_user": false,
+    "pre_day": 3.3951437545300798,
+    "day_orders": 3.4511355399855037,
+    "day_delta": 0.006998973181928002
+   },
+   {
+    "grp": "free_delivery",
+    "night_user": true,
+    "pre_day": 3.4528841919859095,
+    "day_orders": 3.4641127256715105,
+    "day_delta": 0.0014035667107001322
+   }
+  ],
+  "halo_did": {
+   "metric": "Day orders/week change, free vs control",
+   "free": 0.0057943880936581664,
+   "control": 0.0008970433451344369,
+   "diff": 0.00489734474852373,
+   "lo": -0.0013621388065853616,
+   "hi": 0.01115682830363282,
+   "p": 0.12516505201197395
+  },
+  "novelty": {
+   "slope": -4.25794797681422,
+   "p": 0.0021533145059901963
+  }
+ }
+}
